@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Bird - Anibird</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(to bottom right, #6dd5fa, #ffffff);
+      font-family: Arial, sans-serif;
+    }
+
+    #gameContainer {
+      position: relative;
+      border: 15px solid transparent;
+      border-image: url("https://i.imgur.com/U4zD4JU.png") 30 round;
+      padding: 5px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+    }
+
+    #gameCanvas {
+      display: block;
+      background: #70c5ce;
+    }
+
+    #score {
+      position: absolute;
+      top: 10px;
+      right: 20px;
+      font-size: 24px;
+      font-weight: bold;
+      color: white;
+      text-shadow: 2px 2px 4px #000;
+    }
+
+    #title {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 32px;
+      font-weight: bold;
+      color: yellow;
+      text-shadow: 2px 2px 5px #000;
+    }
+
+    #startText {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      font-weight: bold;
+      color: white;
+      text-shadow: 2px 2px 10px #000;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 50%, 100% { opacity: 1; }
+      25%, 75% { opacity: 0; }
+    }
+
+    #gameOverPopup {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+      display: none;
+    }
+
+    #retryBtn {
+      margin-top: 10px;
+      padding: 8px 16px;
+      font-size: 16px;
+      background: #ffcc00;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+    <div id="title">ANIBIRD</div>
+    <div id="score">0</div>
+    <div id="startText">Start the Game</div>
+    <div id="gameOverPopup">
+      <p>Game Over</p>
+      <p id="finalScore"></p>
+      <button id="retryBtn">Retry</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const popup = document.getElementById("gameOverPopup");
+    const retryBtn = document.getElementById("retryBtn");
+    const scoreDisplay = document.getElementById("score");
+    const startText = document.getElementById("startText");
+    const finalScore = document.getElementById("finalScore");
+
+    canvas.width = 320;
+    canvas.height = 480;
+
+    // Load images
+    const birdImg = new Image();
+    birdImg.src = "https://i.postimg.cc/67fKn6dC/Whats-App-Image-2025-06-01-at-3-59-03-PM.png";
+
+    const bgImg = new Image();
+    bgImg.src = "https://i.postimg.cc/HJgHr87p/OFt-Vk-JDGzv-Ur-Wh-Oy-I34-EOp-Hcd-A.avif";
+
+    const pipeNorthImg = new Image();
+    pipeNorthImg.src = "https://i.postimg.cc/LnGmMb9g/flappy-bird-pipe-transparent-11549930651hqzkrjyfcl.png";
+
+    const pipeSouthImg = new Image();
+    pipeSouthImg.src = "https://i.postimg.cc/LnGmMb9g/flappy-bird-pipe-transparent-11549930651hqzkrjyfcl.png";
+
+    // Load sounds
+    const jumpSound = new Audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"); // replace with your "Aniketh" mp3
+    const gameOverSound = new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"); // game over sound
+
+    let frames = 0;
+    const gravity = 0.25;
+    const jump = 4.6;
+    let score = 0;
+    let pipes = [];
+    let gameStarted = false;
+    let gameOverFlag = false;
+
+    // Official dimensions
+    const PIPE_WIDTH = 52;
+    const PIPE_HEIGHT = 400;
+    const BIRD_WIDTH = 34;
+    const BIRD_HEIGHT = 24;
+
+    // Bird object
+    const bird = {
+      x: 50,
+      y: 200,
+      width: BIRD_WIDTH,
+      height: BIRD_HEIGHT,
+      velocity: 0,
+      jump() {
+        if (gameStarted && !gameOverFlag) {
+          this.velocity = -jump;
+          jumpSound.currentTime = 0;
+          jumpSound.play();
+        }
+      },
+      draw() {
+        ctx.drawImage(birdImg, this.x, this.y, this.width, this.height);
+      },
+      update() {
+        if (!gameStarted || gameOverFlag) return;
+        this.velocity += gravity;
+        this.y += this.velocity;
+
+        if (this.y + this.height > canvas.height || this.y < 0) {
+          endGame();
+        }
+      }
+    };
+
+    // Pipes
+    function createPipe() {
+      const gap = 100;
+      const topHeight = Math.random() * (canvas.height - gap - 50);
+      pipes.push({ x: canvas.width, top: topHeight, bottom: topHeight + gap });
+    }
+
+    function drawPipes() {
+      pipes.forEach(pipe => {
+        ctx.drawImage(pipeNorthImg, pipe.x, pipe.top - PIPE_HEIGHT, PIPE_WIDTH, PIPE_HEIGHT);
+        ctx.drawImage(pipeSouthImg, pipe.x, pipe.bottom, PIPE_WIDTH, PIPE_HEIGHT);
+      });
+    }
+
+    function updatePipes() {
+      if (!gameStarted || gameOverFlag) return;
+      pipes.forEach((pipe, index) => {
+        pipe.x -= 2;
+        if (pipe.x + PIPE_WIDTH < 0) {
+          pipes.splice(index, 1);
+          score++;
+          scoreDisplay.textContent = score;
+        }
+
+        if (
+          bird.x + bird.width > pipe.x &&
+          bird.x < pipe.x + PIPE_WIDTH &&
+          (bird.y < pipe.top || bird.y + bird.height > pipe.bottom)
+        ) {
+          endGame();
+        }
+      });
+    }
+
+    // Game loop
+    function draw() {
+      ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+      drawPipes();
+      bird.draw();
+    }
+
+    function update() {
+      frames++;
+      bird.update();
+      if (frames % 100 === 0 && gameStarted) {
+        createPipe();
+      }
+      updatePipes();
+    }
+
+    function loop() {
+      update();
+      draw();
+      if (!gameOverFlag) requestAnimationFrame(loop);
+    }
+
+    function endGame() {
+      gameOverFlag = true;
+      gameOverSound.play();
+      popup.style.display = "block";
+      finalScore.textContent = "Final Score: " + score;
+    }
+
+    retryBtn.addEventListener("click", () => {
+      document.location.reload();
+    });
+
+    // Controls
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space") startGame();
+    });
+    document.addEventListener("click", () => startGame());
+
+    function startGame() {
+      startText.style.display = "none";
+      if (!gameStarted) {
+        gameStarted = true;
+        bird.jump();
+      } else {
+        bird.jump();
+      }
+    }
+
+    // Start loop
+    loop();
+  </script>
+</body>
+</html>
+
+
